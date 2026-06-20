@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#C0392B">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="طوارئ">
+<title>نظام إدارة الطوارئ</title>
+<style>
+  :root {
+    --primary: #C0392B;
+    --primary-dark: #922B21;
+    --primary-light: #E74C3C;
+    --warning: #E67E22;
+    --warning-dark: #BA6013;
+    --success: #1E8449;
+    --success-dark: #145A32;
+    --info: #1A5276;
+    --gray-50: #F8F9FA;
+    --gray-100: #ECEFF1;
+    --gray-200: #CFD8DC;
+    --gray-400: #90A4AE;
+    --gray-600: #546E7A;
+    --gray-800: #263238;
+    --white: #FFFFFF;
+    --shadow: 0 2px 12px rgba(0,0,0,0.15);
+    --shadow-lg: 0 4px 24px rgba(0,0,0,0.2);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Cairo', Arial, sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-800);
+    min-height: 100vh;
+    direction: rtl;
+  }
+  /* ======= CRITICAL FLASH OVERLAY ======= */
+  #critical-flash {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    animation: flashRed 0.6s infinite alternate;
+  }
+  @keyframes flashRed {
+    from { background: rgba(192,57,43,0.0); }
+    to   { background: rgba(192,57,43,0.28); }
+  }
+  /* ======= TIMEOUT WARNING OVERLAY ======= */
+  #timeout-warning {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  #timeout-warning.active { display: flex; }
+  .timeout-box {
+    background: #fff;
+    border-radius: 16px;
+    padding: 32px 40px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    border-top: 6px solid var(--warning);
+  }
+  .timeout-box .warn-icon {
+    font-size: 56px;
+    margin-bottom: 12px;
+  }
+  .timeout-box h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--warning-dark);
+    margin-bottom: 8px;
+  }
+  .timeout-box p {
+    color: var(--gray-600);
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .timeout-box button {
+    background: var(--warning);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 28px;
+    font-size: 16px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  /* ======= HEADER ======= */
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .header-logo .logo-circle {
+    width: 38px;
+    height: 38px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .header-actions { display: flex; gap: 8px; }
+  .header-btn {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: #fff;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.2s;
+  }
+  .header-btn:hover { background: rgba(255,255,255,0.25); }
+  /* ======= MAIN LAYOUT ======= */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
+  /* ======= SECTION TITLES ======= */
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gray-600);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* ======= REPORT BUTTON GRID ======= */
+  .report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .report-btn {
+    border: none;
+    border-radius: var(--radius);
+    padding: 18px 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .report-btn:active { transform: scale(0.96); }
+  .report-btn .btn-icon { font-size: 32px; }
+  .report-btn .btn-label { color: #fff; text-align: center; line-height: 1.3; }
+  .report-btn .btn-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+  }
+  /* CRITICAL buttons get pulsing border */
+  .report-btn.critical {
+    box-shadow: 0 0 0 3px rgba(192,57,43,0.3), var(--shadow);
+    animation: pulseBorder 1.5s infinite;
+  }
+  @keyframes pulseBorder {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(192,57,43,0.3), var(--shadow); }
+    50%       { box-shadow: 0 0 0 7px rgba(192,57,43,0.1), var(--shadow); }
+  }
+  .btn-gas    { background: linear-gradient(135deg, #2980B9, #1A5276); }
+  .btn-fire   { background: linear-gradient(135deg, #C0392B, #7B241C); }
+  .btn-elec   { background: linear-gradient(135deg, #E67E22, #BA6013); }
+  .btn-water  { background: linear-gradient(135deg, #1ABC9C, #0E6655); }
+  .btn-struct { background: linear-gradient(135deg, #8E44AD, #6C3483); }
+  .btn-other  { background: linear-gradient(135deg, #546E7A, #263238); }
+  /* ======= REPORTS LIST ======= */
+  .reports-list { display: flex; flex-direction: column; gap: 10px; }
+  .report-card {
+    background: #fff;
+    border-radius: var(--radius);
+    border: 1px solid var(--gray-200);
+    padding: 14px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s;
+  }
+  .report-card.critical-card {
+    border-right: 5px solid var(--primary);
+    animation: cardFlash 0.8s infinite alternate;
+  }
+  @keyframes cardFlash {
+    from { background: #fff; }
+    to   { background: #FEF0EE; }
+  }
+  .report-card .card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .report-card .card-body { flex: 1; min-width: 0; }
+  .report-card .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .report-card .card-title {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--gray-800);
+  }
+  .report-card .card-time {
+    font-size: 12px;
+    color: var(--gray-400);
+    white-space: nowrap;
+  }
+  .report-card .card-loc {
+    font-size: 13px;
+    color: var(--gray-600);
+    margin-bottom: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-badge {
+    display: inline-block;
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .status-pending  { background: #FEF9E7; color: #B7770D; border: 1px solid #F9E79F; }
+  .status-active   { background: #EBF5FB; color: #1A5276; border: 1px solid #AED6F1; }
+  .status-done     { background: #E9F7EF; color: #1E8449; border: 1px solid #A9DFBF; }
+  .status-critical { background: #FDEDEC; color: var(--primary-dark); border: 1px solid #F1948A; }
+  .critical-flag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .flash-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #fff;
+    display: inline-block;
+    animation: blink 0.6s infinite alternate;
+  }
+  @keyframes blink { from { opacity: 1; } to { opacity: 0.2; } }
+  .timeout-flag {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    background: var(--warning);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .card-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .card-action-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-accept { background: var(--success); color: #fff; }
+  .btn-reject { background: var(--gray-200); color: var(--gray-600); }
+  /* ======= FORM MODAL ======= */
+  #report-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 8000;
+    background: rgba(0,0,0,0.5);
+    align-items: flex-end;
+    justify-content: center;
+  }
+  #report-modal.active { display: flex; }
+  .modal-sheet {
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+  }
+  .modal-handle {
+    width: 40px; height: 4px;
+    background: var(--gray-200);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+  .modal-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--gray-800);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .form-group { margin-bottom: 16px; }
+  .form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray-600);
+    margin-bottom: 6px;
+  }
+  .form-group input,
+  .form-group textarea,
+  .form-group select {
+    width: 100%;
+    border: 1.5px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--gray-800);
+    direction: rtl;
+    background: var(--gray-50);
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus,
+  .form-group textarea:focus,
+  .form-group select:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: #fff;
+  }
+  .form-group textarea { min-height: 80px; resize: vertical; }
+  .submit-btn {
+    width: 100%;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.2s;
+  }
+  .submit-btn:hover { background: var(--primary-dark); }
+  /* ======= ADMIN PANEL ======= */
+  #admin-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 8500;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+  }
+  #admin-modal.active { display: flex; }
+  .admin-sheet {
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px 24px;
+    width: 90%;
+    max-width: 480px;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+  }
+  .admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .admin-title { font-size: 18px; font-weight: 700; color: var(--primary-dark); }
+  .close-btn {
+    background: none;
+    border: none;
+    font-size: 22px;
+    cursor: pointer;
+    color: var(--gray-400);
+    line-height: 1;
+  }
+  .admin-section { margin-bottom: 20px; }
+  .admin-section h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gray-600);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--gray-100);
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .setting-row label { color: var(--gray-800); }
+  .toggle-switch {
+    width: 44px; height: 24px;
+    background: var(--gray-200);
+    border-radius: 12px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: none;
+    flex-shrink: 0;
+  }
+  .toggle-switch.on { background: var(--success); }
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px; right: 3px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: right 0.2s;
+  }
+  .toggle-switch.on::after { right: 23px; }
+  .admin-input {
+    border: 1.5px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 14px;
+    width: 120px;
+    text-align: center;
+    direction: ltr;
+  }
+  .admin-save-btn {
+    width: 100%;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  /* ======= LOGIN SCREEN ======= */
+  #login-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background: rgba(0,0,0,0.6);
+    align-items: center;
+    justify-content: center;
+  }
+  #login-screen.active { display: flex; }
+  .login-box {
+    background: #fff;
+    border-radius: 16px;
+    padding: 32px 28px;
+    width: 90%;
+    max-width: 380px;
+    box-shadow: var(--shadow-lg);
+  }
+  .login-box h2 { font-size: 20px; font-weight: 700; color: var(--primary-dark); margin-bottom: 6px; }
+  .login-box p { font-size: 14px; color: var(--gray-600); margin-bottom: 20px; }
+  .login-btn {
+    width: 100%;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 12px;
+  }
+  .login-err {
+    color: var(--primary);
+    font-size: 13px;
+    margin-top: 8px;
+    text-align: center;
+    min-height: 18px;
+  }
+  /* ======= TABS ======= */
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: var(--gray-100);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: 9px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--gray-600);
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: var(--primary);
+    box-shadow: var(--shadow);
+  }
+  /* ======= EMPTY STATE ======= */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--gray-400);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+  /* ======= STATS ======= */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: #fff;
+    border-radius: var(--radius-sm);
+    padding: 14px 10px;
+    text-align: center;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--gray-100);
+  }
+  .stat-card .stat-num {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-card .stat-lbl { font-size: 11px; color: var(--gray-400); font-weight: 600; }
+  .stat-pending .stat-num { color: var(--warning); }
+  .stat-active  .stat-num { color: var(--info); }
+  .stat-done    .stat-num { color: var(--success); }
+  /* ======= FAB ======= */
+  .fab {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 28px;
+    padding: 14px 32px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 500;
+    transition: transform 0.15s, background 0.2s;
+  }
+  .fab:active { transform: translateX(-50%) scale(0.96); }
+  /* ======= TIMER BAR ======= */
+  .timer-bar-wrap { height: 4px; background: var(--gray-100); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .timer-bar { height: 100%; border-radius: 2px; background: var(--success); transition: width 1s linear, background 1s; }
+
+  /* ======= OPERATIONS ROOM CARD ======= */
+  #ops-card-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9800;
+    background: rgba(0,0,0,0.65);
+    overflow-y: auto;
+  }
+  #ops-card-modal.active { display: block; }
+  .ops-card-wrap {
+    max-width: 780px;
+    margin: 20px auto 60px;
+    background: #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+  .ops-toolbar {
+    position: sticky;
+    top: 0;
+    background: var(--gray-800);
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    z-index: 2;
+  }
+  .ops-toolbar button {
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ops-toolbar button:first-child { background: var(--success); color: #fff; }
+  .ops-toolbar button:last-child  { background: var(--gray-200); color: var(--gray-800); }
+  .ops-card-doc {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    color: #000;
+    background: #fff;
+    padding: 24px;
+    font-size: 13px;
+    direction: rtl;
+  }
+  .ops-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #000;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+  .ops-co-name { font-weight: 800; font-size: 14px; }
+  .ops-co-sub { font-size: 11px; color: #444; }
+  .ops-title { font-weight: 800; font-size: 16px; text-align: center; align-self: center; }
+  .ops-code-label { font-size: 11px; color: #444; text-align: left; }
+  .ops-code-val { font-weight: 800; font-size: 14px; direction: ltr; text-align: left; }
+  .ops-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 12.5px; }
+  .ops-table td { border: 1px solid #000; padding: 6px 8px; vertical-align: middle; }
+  .ops-table td.lbl { background: #F2F2F2; font-weight: 700; width: 150px; }
+  .ops-table tr.ops-th td { background: var(--gray-800); color: #fff; font-weight: 700; text-align: center; }
+  .ops-section-title {
+    font-weight: 800;
+    font-size: 13px;
+    background: var(--gray-100);
+    padding: 5px 10px;
+    border-right: 4px solid var(--primary);
+    margin: 16px 0 8px;
+  }
+  .ops-report-text { border: 1px solid #000; padding: 10px; min-height: 36px; font-size: 12.5px; margin-bottom: 10px; }
+  .ops-signatures { display: flex; justify-content: space-between; margin-top: 36px; gap: 10px; }
+  .ops-sig-box { flex: 1; border-top: 1px solid #000; text-align: center; padding-top: 6px; font-size: 12px; font-weight: 700; }
+  @media print {
+    body * { visibility: hidden; }
+    #ops-card-modal, #ops-card-modal * { visibility: visible; }
+    #ops-card-modal { position: absolute; inset: 0; background: #fff; }
+    .ops-toolbar { display: none !important; }
+    .ops-card-wrap { margin: 0; max-width: 100%; box-shadow: none; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Critical Flash Overlay -->
+<div id="critical-flash"></div>
+
+<!-- Timeout Warning Overlay -->
+<div id="timeout-warning">
+  <div class="timeout-box">
+    <div class="warn-icon">⚠️</div>
+    <h2>تحذير: بلاغ لم يُستلم!</h2>
+    <p id="timeout-msg">مرت 10 دقائق على البلاغ ولم يتلقَّه أحد بعد.<br>يرجى المتابعة الفورية.</p>
+    <button onclick="closeTimeoutWarning()">حسناً، سأتابع الآن</button>
+  </div>
+</div>
+
+<!-- Report Form Modal -->
+<div id="report-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span id="modal-icon">🚨</span>
+      <span id="modal-title-text">إرسال بلاغ</span>
+    </div>
+    <div class="form-group">
+      <label>📍 الموقع / العنوان</label>
+      <input type="text" id="f-location" placeholder="مثال: شارع النيل، مبنى رقم 12">
+    </div>
+    <div class="form-group">
+      <label>📞 رقم التواصل</label>
+      <input type="tel" id="f-phone" placeholder="01XXXXXXXXX" dir="ltr">
+    </div>
+    <div class="form-group">
+      <label>🔢 كود العميل <span style="color:var(--gray-400);font-weight:400">(اختياري)</span></label>
+      <input type="text" id="f-customer-code" placeholder="مثال: 13-22-29-18-15-1" dir="ltr" oninput="this.value=this.value.replace(/[^0-9-]/g,'')">
+    </div>
+    <div class="form-group">
+      <label>📝 تفاصيل البلاغ</label>
+      <textarea id="f-details" placeholder="اكتب وصفاً مختصراً للحالة..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>⚡ درجة الخطورة</label>
+      <select id="f-severity">
+        <option value="medium">متوسطة</option>
+        <option value="high">عالية</option>
+        <option value="critical">حرجة جداً 🔴</option>
+      </select>
+    </div>
+    <button class="submit-btn" onclick="submitReport()">🚀 إرسال البلاغ</button>
+    <button style="width:100%;margin-top:10px;background:var(--gray-100);border:none;border-radius:10px;padding:12px;font-size:15px;cursor:pointer;color:var(--gray-600);" onclick="closeModal()">إلغاء</button>
+  </div>
+</div>
+
+<!-- Operations Room Card Modal -->
+<div id="ops-card-modal">
+  <div class="ops-card-wrap">
+    <div class="ops-toolbar">
+      <button onclick="window.print()">🖨 طباعة</button>
+      <button onclick="closeOpsCard()">✕ إغلاق</button>
+    </div>
+    <div id="ops-card-body"></div>
+  </div>
+</div>
+
+<!-- Admin Login Screen -->
+<div id="login-screen">
+  <div class="login-box">
+    <h2>🔐 لوحة التحكم</h2>
+    <p>أدخل البريد الإلكتروني وكلمة المرور للمدير</p>
+    <div class="form-group">
+      <label>البريد الإلكتروني</label>
+      <input type="email" id="login-email" placeholder="admin@example.com" dir="ltr">
+    </div>
+    <div class="form-group">
+      <label>كلمة المرور</label>
+      <input type="password" id="login-pass" placeholder="••••••••">
+    </div>
+    <div class="login-err" id="login-err"></div>
+    <button class="login-btn" onclick="doLogin()">دخول</button>
+    <button style="width:100%;margin-top:10px;background:none;border:none;font-size:14px;cursor:pointer;color:var(--gray-400);" onclick="closeLogin()">إلغاء</button>
+  </div>
+</div>
+
+<!-- Admin Panel -->
+<div id="admin-modal">
+  <div class="admin-sheet">
+    <div class="admin-header">
+      <div class="admin-title">⚙️ إعدادات النظام</div>
+      <button class="close-btn" onclick="closeAdmin()">✕</button>
+    </div>
+
+    <div class="admin-section">
+      <h3>🔐 بيانات المدير</h3>
+      <div class="form-group">
+        <label>البريد الإلكتروني للمدير</label>
+        <input type="email" id="admin-email-inp" class="admin-input" style="width:100%" placeholder="admin@example.com" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label>كلمة مرور جديدة</label>
+        <input type="password" id="admin-pass-inp" class="admin-input" style="width:100%" placeholder="اتركه فارغاً إن لم تغيّره">
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <h3>⏱ إعدادات التنبيهات</h3>
+      <div class="setting-row">
+        <label>مدة الانتظار قبل التحذير (دقيقة)</label>
+        <input type="number" class="admin-input" id="timeout-inp" value="10" min="1" max="60">
+      </div>
+      <div class="setting-row">
+        <label>تفعيل الوميض للحالات الحرجة</label>
+        <button class="toggle-switch on" id="flash-toggle" onclick="toggleFlashSetting(this)"></button>
+      </div>
+      <div class="setting-row">
+        <label>تفعيل تحذير انتهاء الوقت</label>
+        <button class="toggle-switch on" id="timeout-toggle" onclick="toggleEl(this)"></button>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <h3>🏷 إدارة أنواع البلاغات</h3>
+      <div id="types-list" style="font-size:13px;color:var(--gray-600);line-height:2">
+        يمكنك إضافة وتعديل أنواع البلاغات من هنا.
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input type="text" id="new-type-inp" class="admin-input" style="flex:1;text-align:right" placeholder="اسم النوع الجديد">
+        <button onclick="addReportType()" style="background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:700">إضافة</button>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <h3>📊 الإحصائيات</h3>
+      <div id="admin-stats" style="font-size:14px;line-height:2;color:var(--gray-800)"></div>
+    </div>
+
+    <button class="admin-save-btn" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+    <button style="width:100%;margin-top:10px;background:none;border:1px solid var(--gray-200);border-radius:10px;padding:10px;font-size:14px;cursor:pointer;color:var(--primary);font-weight:700;" onclick="clearAllReports()">🗑 مسح جميع البلاغات</button>
+  </div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="header-logo">
+    <div class="logo-circle">🚨</div>
+    <div>
+      <div style="font-size:16px;font-weight:700">نظام الطوارئ</div>
+      <div style="font-size:10px;opacity:0.7;font-weight:400">إدارة البلاغات</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="header-btn" onclick="openLoginForAdmin()">⚙️ إدارة</button>
+  </div>
+</header>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card stat-pending">
+      <div class="stat-num" id="stat-pending">0</div>
+      <div class="stat-lbl">بلاغات معلقة</div>
+    </div>
+    <div class="stat-card stat-active">
+      <div class="stat-num" id="stat-active">0</div>
+      <div class="stat-lbl">قيد المعالجة</div>
+    </div>
+    <div class="stat-card stat-done">
+      <div class="stat-num" id="stat-done">0</div>
+      <div class="stat-lbl">تم الحل</div>
+    </div>
+  </div>
+
+  <!-- Quick Report Buttons -->
+  <div class="section-title">📲 إبلاغ سريع</div>
+  <div class="report-grid">
+    <button class="report-btn btn-gas" onclick="openModal('تسريب غاز', '💨', false)">
+      <span class="btn-icon">💨</span>
+      <span class="btn-label">تسريب غاز</span>
+    </button>
+    <button class="report-btn btn-fire critical" onclick="openModal('حريق 🔴', '🔥', true)">
+      <span class="btn-badge">حرج</span>
+      <span class="btn-icon">🔥</span>
+      <span class="btn-label">حريق</span>
+    </button>
+    <button class="report-btn btn-elec" onclick="openModal('عطل كهربائي', '⚡', false)">
+      <span class="btn-icon">⚡</span>
+      <span class="btn-label">عطل كهربائي</span>
+    </button>
+    <button class="report-btn btn-struct critical" onclick="openModal('كسر شبكة / انهيار 🔴', '🏚', true)">
+      <span class="btn-badge">حرج</span>
+      <span class="btn-icon">🏚</span>
+      <span class="btn-label">كسر شبكة / انهيار عقار</span>
+    </button>
+    <button class="report-btn btn-water" onclick="openModal('كسر مواسير مياه', '💧', false)">
+      <span class="btn-icon">💧</span>
+      <span class="btn-label">كسر مواسير</span>
+    </button>
+    <button class="report-btn btn-other" onclick="openModal('بلاغ آخر', '📋', false)">
+      <span class="btn-icon">📋</span>
+      <span class="btn-label">بلاغ آخر</span>
+    </button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('all',this)">الكل</button>
+    <button class="tab-btn" onclick="switchTab('pending',this)">معلقة</button>
+    <button class="tab-btn" onclick="switchTab('active',this)">جارية</button>
+    <button class="tab-btn" onclick="switchTab('done',this)">منتهية</button>
+  </div>
+
+  <!-- Reports List -->
+  <div class="section-title">📋 سجل البلاغات</div>
+  <div class="reports-list" id="reports-list"></div>
+
+</div>
+
+<button id="install-btn" onclick="installApp()" style="display:none;position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1E8449;color:#fff;border:none;border-radius:28px;padding:12px 28px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 24px rgba(0,0,0,0.2);align-items:center;gap:8px;z-index:600;">
+📲 تثبيت التطبيق
+</button>
+
+<!-- FAB -->
+<button class="fab" onclick="openModal('بلاغ جديد', '🚨', false)">
+  ＋ بلاغ جديد
+</button>
+
+<script>
+// ============ STATE ============
+var ADMIN_EMAIL = 'admin@emergency.com';
+var ADMIN_PASS  = 'admin123';
+var TIMEOUT_MINS = 10;
+var FLASH_ENABLED = true;
+var TIMEOUT_ENABLED = true;
+var currentTab = 'all';
+var currentModalCritical = false;
+var reports = [];
+var customTypes = [];
+var flashInterval = null;
+var timeoutTimers = {};
+var reportIdCounter = 1;
+
+// ============ MODAL ============
+function openModal(type, icon, isCritical) {
+  currentModalCritical = isCritical;
+  document.getElementById('modal-icon').textContent = icon;
+  document.getElementById('modal-title-text').textContent = type;
+  document.getElementById('f-severity').value = isCritical ? 'critical' : 'medium';
+  document.getElementById('f-location').value = '';
+  document.getElementById('f-phone').value = '';
+  document.getElementById('f-customer-code').value = '';
+  document.getElementById('f-details').value = '';
+  document.getElementById('report-modal').classList.add('active');
+}
+function closeModal() {
+  document.getElementById('report-modal').classList.remove('active');
+}
+
+// ============ SUBMIT ============
+function submitReport() {
+  var loc = document.getElementById('f-location').value.trim();
+  var phone = document.getElementById('f-phone').value.trim();
+  var customerCode = document.getElementById('f-customer-code').value.trim();
+  var details = document.getElementById('f-details').value.trim();
+  var severity = document.getElementById('f-severity').value;
+  var icon = document.getElementById('modal-icon').textContent;
+  var typeText = document.getElementById('modal-title-text').textContent;
+  if (!loc) { alert('يرجى إدخال الموقع'); return; }
+  if (customerCode && !/^\d+(-\d+)+$/.test(customerCode)) {
+    alert('صيغة كود العميل غير صحيحة. يجب أن تكون أرقام مفصولة بشرطات، مثال: 13-22-29-18-15-1');
+    return;
+  }
+  var isCritical = severity === 'critical' || currentModalCritical;
+  var now = new Date();
+  var report = {
+    id: reportIdCounter++,
+    type: typeText,
+    icon: icon,
+    location: loc,
+    phone: phone,
+    customerCode: customerCode,
+    details: details,
+    severity: severity,
+    critical: isCritical,
+    status: 'pending',
+    time: now,
+    timeoutWarned: false,
+    responsibleName: '',
+    acceptedTime: null,
+    resolvedTime: null,
+    actionLog: [{ time: now, action: 'استلام البلاغ في غرفة العمليات', by: '-' }]
+  };
+  reports.unshift(report);
+  closeModal();
+  renderReports();
+  updateStats();
+  if (isCritical && FLASH_ENABLED) startCriticalFlash();
+  if (TIMEOUT_ENABLED) startTimeoutTimer(report);
+}
+
+// ============ CRITICAL FLASH ============
+function startCriticalFlash() {
+  document.getElementById('critical-flash').style.display = 'block';
+  if (flashInterval) return;
+  flashInterval = setTimeout(function() {
+    checkFlash();
+  }, 500);
+}
+function checkFlash() {
+  var hasUnhandledCritical = reports.some(function(r) {
+    return r.critical && r.status === 'pending';
+  });
+  if (!hasUnhandledCritical) {
+    document.getElementById('critical-flash').style.display = 'none';
+    flashInterval = null;
+  } else {
+    flashInterval = setTimeout(checkFlash, 1000);
+  }
+}
+
+// ============ TIMEOUT TIMER ============
+function startTimeoutTimer(report) {
+  var ms = TIMEOUT_MINS * 60 * 1000;
+  timeoutTimers[report.id] = setTimeout(function() {
+    if (report.status === 'pending' && !report.timeoutWarned) {
+      report.timeoutWarned = true;
+      showTimeoutWarning(report);
+      renderReports();
+    }
+  }, ms);
+}
+function showTimeoutWarning(report) {
+  document.getElementById('timeout-msg').innerHTML =
+    'مرت <strong>' + TIMEOUT_MINS + ' دقيقة</strong> على البلاغ:<br>' +
+    '<strong>' + report.type + '</strong> — ' + report.location + '<br>ولم يتلقَّه أحد بعد. يرجى المتابعة الفورية.';
+  document.getElementById('timeout-warning').classList.add('active');
+}
+function closeTimeoutWarning() {
+  document.getElementById('timeout-warning').classList.remove('active');
+}
+
+// ============ ACCEPT / REJECT ============
+function acceptReport(id) {
+  var r = reports.find(function(x) { return x.id === id; });
+  if (r) {
+    var name = prompt('اسم الفني / المسؤول عن المعالجة (اختياري):', r.responsibleName || '');
+    r.responsibleName = name ? name.trim() : (r.responsibleName || '');
+    r.status = 'active';
+    r.acceptedTime = new Date();
+    if (!r.actionLog) r.actionLog = [];
+    r.actionLog.push({ time: r.acceptedTime, action: 'قبول البلاغ وبدء المعالجة', by: r.responsibleName || '-' });
+    if (timeoutTimers[id]) { clearTimeout(timeoutTimers[id]); delete timeoutTimers[id]; }
+  }
+  renderReports();
+  updateStats();
+  checkFlash();
+}
+function resolveReport(id) {
+  var r = reports.find(function(x) { return x.id === id; });
+  if (r) {
+    r.status = 'done';
+    r.resolvedTime = new Date();
+    if (!r.actionLog) r.actionLog = [];
+    r.actionLog.push({ time: r.resolvedTime, action: 'إغلاق البلاغ', by: r.responsibleName || '-' });
+  }
+  renderReports();
+  updateStats();
+  checkFlash();
+}
+
+// ============ RENDER ============
+function renderReports() {
+  var list = reports.filter(function(r) {
+    if (currentTab === 'all') return true;
+    return r.status === currentTab;
+  });
+  var container = document.getElementById('reports-list');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>لا توجد بلاغات حالياً</p></div>';
+    return;
+  }
+  container.innerHTML = list.map(function(r) {
+    var statusClass = 'status-' + (r.critical && r.status === 'pending' ? 'critical' : r.status);
+    var statusText = {pending:'معلق',active:'جارٍ',done:'منتهٍ'}[r.status];
+    var timeStr = formatTime(r.time);
+    var cardClass = 'report-card' + (r.critical && r.status === 'pending' ? ' critical-card' : '');
+    var criticalFlag = r.critical && r.status === 'pending'
+      ? '<div class="critical-flag"><span class="flash-dot"></span> خطر شديد</div>' : '';
+    var timeoutFlag = r.timeoutWarned && r.status === 'pending'
+      ? '<div class="timeout-flag">⚠️ تأخر الاستلام</div>' : '';
+    var iconBg = r.critical ? 'background:#FDEDEC' : 'background:#EBF5FB';
+    var elapsed = r.status === 'pending' && TIMEOUT_ENABLED
+      ? renderTimerBar(r) : '';
+    var actions = '';
+    if (r.status === 'pending') {
+      actions = '<div class="card-actions"><button class="card-action-btn btn-accept" onclick="acceptReport(' + r.id + ')">✔ قبول البلاغ</button><button class="card-action-btn btn-reject" onclick="resolveReport(' + r.id + ')">✕ إغلاق</button></div>';
+    } else if (r.status === 'active') {
+      actions = '<div class="card-actions"><button class="card-action-btn btn-accept" onclick="resolveReport(' + r.id + ')">✔ تم الحل</button></div>';
+    } else if (r.status === 'done') {
+      actions = '<div class="card-actions"><button class="card-action-btn" style="background:var(--info);color:#fff" onclick="printOperationsCard(' + r.id + ')">🖨 طباعة بطاقة العمليات</button></div>';
+    }
+    return '<div class="' + cardClass + '">' +
+      criticalFlag + timeoutFlag +
+      '<div class="card-icon" style="' + iconBg + '">' + r.icon + '</div>' +
+      '<div class="card-body">' +
+        '<div class="card-top">' +
+          '<div class="card-title">' + r.type + '</div>' +
+          '<div class="card-time">' + timeStr + '</div>' +
+        '</div>' +
+        '<div class="card-loc">📍 ' + r.location + (r.phone ? ' | 📞 ' + r.phone : '') + (r.customerCode ? ' | 🔢 ' + r.customerCode : '') + '</div>' +
+        (r.details ? '<div style="font-size:13px;color:var(--gray-600);margin-bottom:6px">' + r.details + '</div>' : '') +
+        '<span class="status-badge ' + statusClass + '">' + statusText + '</span>' +
+        elapsed + actions +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+function renderTimerBar(r) {
+  var elapsed = (new Date() - r.time) / 1000;
+  var total = TIMEOUT_MINS * 60;
+  var pct = Math.min(100, (elapsed / total) * 100);
+  var barColor = pct > 80 ? 'var(--primary)' : pct > 50 ? 'var(--warning)' : 'var(--success)';
+  return '<div class="timer-bar-wrap"><div class="timer-bar" style="width:' + pct + '%;background:' + barColor + '"></div></div>';
+}
+function formatTime(d) {
+  var h = d.getHours().toString().padStart(2,'0');
+  var m = d.getMinutes().toString().padStart(2,'0');
+  return h + ':' + m;
+}
+setInterval(function() { renderReports(); }, 5000);
+
+// ============ OPERATIONS ROOM CARD ============
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/[&<>"']/g, function(c) {
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+function formatTime12(d) {
+  var h = d.getHours();
+  var m = d.getMinutes().toString().padStart(2,'0');
+  var period = h >= 12 ? 'م' : 'ص';
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  return h12 + ':' + m + ' ' + period;
+}
+function formatDuration(start, end) {
+  var mins = Math.max(0, Math.round((end - start) / 60000));
+  var h = Math.floor(mins / 60);
+  var m = mins % 60;
+  return (h > 0 ? h + ' ساعة و ' : '') + m + ' دقيقة';
+}
+function printOperationsCard(id) {
+  var r = reports.find(function(x) { return x.id === id; });
+  if (!r) return;
+  document.getElementById('ops-card-body').innerHTML = buildOperationsCardHTML(r);
+  document.getElementById('ops-card-modal').classList.add('active');
+}
+function closeOpsCard() {
+  document.getElementById('ops-card-modal').classList.remove('active');
+}
+function buildOperationsCardHTML(r) {
+  var code = 'GAS-' + ('000000' + r.id).slice(-6);
+  var dayNames = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  var dayName = dayNames[r.time.getDay()];
+  var dateStr = r.time.getFullYear() + '/' + String(r.time.getMonth()+1).padStart(2,'0') + '/' + String(r.time.getDate()).padStart(2,'0');
+  var receivedTime = formatTime12(r.time);
+  var startTime = r.acceptedTime ? formatTime12(r.acceptedTime) : '—';
+  var endTime = r.resolvedTime ? formatTime12(r.resolvedTime) : '—';
+  var durStart = r.acceptedTime || r.time;
+  var durEnd = r.resolvedTime || new Date();
+  var duration = formatDuration(durStart, durEnd);
+  var actionRows = (r.actionLog || []).map(function(a, i) {
+    return '<tr><td>' + (i+1) + '</td><td>' + escapeHtml(a.action) + '</td><td>' + escapeHtml(a.by || '-') + '</td><td>' + formatTime12(new Date(a.time)) + '</td></tr>';
+  }).join('');
+  if (!actionRows) actionRows = '<tr><td colspan="4" style="color:#90A4AE;text-align:center">لا توجد إجراءات مسجلة</td></tr>';
+  return '' +
+  '<div class="ops-card-doc">' +
+    '<div class="ops-header">' +
+      '<div>' +
+        '<div class="ops-co-name">الشركة الحديثة للغاز الطبيعي</div>' +
+        '<div class="ops-co-sub">الإدارة العامة لمنطقة التشغيل</div>' +
+        '<div class="ops-co-sub">قطاع التشغيل</div>' +
+      '</div>' +
+      '<div class="ops-title">بطاقة أمر شغل<br>غرفة العمليات</div>' +
+      '<div>' +
+        '<div class="ops-code-label">رقم البلاغ</div>' +
+        '<div class="ops-code-val">' + code + '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<table class="ops-table">' +
+      '<tr><td class="lbl">موضوع البلاغ</td><td colspan="3">' + escapeHtml(r.type) + '</td></tr>' +
+      '<tr><td class="lbl">العنوان</td><td>' + escapeHtml(r.location) + '</td><td class="lbl">رقم التليفون</td><td dir="ltr">' + escapeHtml(r.phone || '—') + '</td></tr>' +
+      '<tr><td class="lbl">الرقم الكودي (كود العميل)</td><td colspan="3" dir="ltr">' + escapeHtml(r.customerCode || '—') + '</td></tr>' +
+      '<tr><td class="lbl">اسم الفني / المسؤول</td><td colspan="3">' + escapeHtml(r.responsibleName || '—') + '</td></tr>' +
+    '</table>' +
+
+    '<table class="ops-table">' +
+      '<tr><td class="lbl">اليوم</td><td>' + dayName + '</td><td class="lbl">التاريخ</td><td>' + dateStr + '</td></tr>' +
+      '<tr><td class="lbl">وقت استلام البلاغ</td><td>' + receivedTime + '</td><td class="lbl">كود الكمبيوتر</td><td dir="ltr">' + code + '</td></tr>' +
+      '<tr><td class="lbl">وقت بدء المعالجة</td><td>' + startTime + '</td><td class="lbl">وقت إغلاق البلاغ</td><td>' + endTime + '</td></tr>' +
+      '<tr><td class="lbl">الزمن المستغرق</td><td colspan="3">' + duration + '</td></tr>' +
+    '</table>' +
+
+    '<div class="ops-section-title">تقرير الوصول</div>' +
+    '<div class="ops-report-text">' + (r.details ? escapeHtml(r.details) : 'لا توجد تفاصيل إضافية') + '</div>' +
+
+    '<div class="ops-section-title">سجل الإجراءات والتعليقات</div>' +
+    '<table class="ops-table">' +
+      '<tr class="ops-th"><td>#</td><td>الإجراء</td><td>المسؤول</td><td>الوقت</td></tr>' +
+      actionRows +
+    '</table>' +
+
+    '<div class="ops-section-title">مراجعة الأصل</div>' +
+    '<table class="ops-table">' +
+      '<tr><td class="lbl">درجة أولوية الحالة مناسبة</td><td>نعم ☐ &nbsp;&nbsp; لا ☐</td></tr>' +
+      '<tr><td class="lbl">الإجراءات المتخذة مناسبة للحالة</td><td>نعم ☐ &nbsp;&nbsp; لا ☐</td></tr>' +
+      '<tr><td class="lbl">الوقت المستغرق للوصول قياسي</td><td>نعم ☐ &nbsp;&nbsp; لا ☐</td></tr>' +
+    '</table>' +
+
+    '<div class="ops-section-title">ملاحظات</div>' +
+    '<table class="ops-table">' +
+      '<tr class="ops-th"><td>الاسم</td><td>التوقيع</td><td>التاريخ</td></tr>' +
+      '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>' +
+      '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>' +
+    '</table>' +
+
+    '<div class="ops-signatures">' +
+      '<div class="ops-sig-box">رئيس الوردية</div>' +
+      '<div class="ops-sig-box">المهندس المسؤول</div>' +
+      '<div class="ops-sig-box">فني العمليات</div>' +
+      '<div class="ops-sig-box">رئيس القسم</div>' +
+    '</div>' +
+  '</div>';
+}
+
+// ============ STATS ============
+function updateStats() {
+  document.getElementById('stat-pending').textContent = reports.filter(function(r) { return r.status === 'pending'; }).length;
+  document.getElementById('stat-active').textContent  = reports.filter(function(r) { return r.status === 'active'; }).length;
+  document.getElementById('stat-done').textContent    = reports.filter(function(r) { return r.status === 'done'; }).length;
+}
+
+// ============ TABS ============
+function switchTab(tab, btn) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  renderReports();
+}
+
+// ============ ADMIN ============
+function openLoginForAdmin() {
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-err').textContent = '';
+  document.getElementById('login-screen').classList.add('active');
+}
+function closeLogin() {
+  document.getElementById('login-screen').classList.remove('active');
+}
+function doLogin() {
+  var email = document.getElementById('login-email').value.trim().toLowerCase();
+  var pass  = document.getElementById('login-pass').value;
+  if (email === ADMIN_EMAIL.toLowerCase() && pass === ADMIN_PASS) {
+    closeLogin();
+    openAdmin();
+  } else {
+    document.getElementById('login-err').textContent = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
+  }
+}
+function openAdmin() {
+  document.getElementById('admin-email-inp').value = ADMIN_EMAIL;
+  document.getElementById('admin-pass-inp').value = '';
+  document.getElementById('timeout-inp').value = TIMEOUT_MINS;
+  updateAdminStats();
+  renderTypesList();
+  document.getElementById('admin-modal').classList.add('active');
+}
+function closeAdmin() {
+  document.getElementById('admin-modal').classList.remove('active');
+}
+function saveSettings() {
+  var newEmail = document.getElementById('admin-email-inp').value.trim();
+  var newPass  = document.getElementById('admin-pass-inp').value.trim();
+  var newTime  = parseInt(document.getElementById('timeout-inp').value) || 10;
+  if (newEmail) ADMIN_EMAIL = newEmail;
+  if (newPass)  ADMIN_PASS  = newPass;
+  TIMEOUT_MINS = newTime;
+  alert('✅ تم حفظ الإعدادات بنجاح');
+  closeAdmin();
+}
+function toggleFlashSetting(btn) {
+  FLASH_ENABLED = !FLASH_ENABLED;
+  btn.classList.toggle('on', FLASH_ENABLED);
+}
+function toggleEl(btn) {
+  TIMEOUT_ENABLED = !TIMEOUT_ENABLED;
+  btn.classList.toggle('on', TIMEOUT_ENABLED);
+}
+function updateAdminStats() {
+  var el = document.getElementById('admin-stats');
+  el.innerHTML =
+    '📊 إجمالي البلاغات: <strong>' + reports.length + '</strong><br>' +
+    '🟡 معلقة: <strong>' + reports.filter(function(r){return r.status==='pending';}).length + '</strong><br>' +
+    '🔵 جارية: <strong>' + reports.filter(function(r){return r.status==='active';}).length + '</strong><br>' +
+    '🟢 منتهية: <strong>' + reports.filter(function(r){return r.status==='done';}).length + '</strong><br>' +
+    '🔴 حالات حرجة: <strong>' + reports.filter(function(r){return r.critical;}).length + '</strong>';
+}
+function clearAllReports() {
+  if (confirm('هل أنت متأكد من مسح جميع البلاغات؟ هذا الإجراء لا يمكن التراجع عنه.')) {
+    reports = [];
+    Object.values(timeoutTimers).forEach(clearTimeout);
+    timeoutTimers = {};
+    document.getElementById('critical-flash').style.display = 'none';
+    flashInterval = null;
+    renderReports();
+    updateStats();
+    closeAdmin();
+  }
+}
+function renderTypesList() {
+  var el = document.getElementById('types-list');
+  var defaults = ['تسريب غاز', 'حريق 🔴', 'عطل كهربائي', 'كسر شبكة / انهيار 🔴', 'كسر مواسير', 'بلاغ آخر'];
+  var all = defaults.concat(customTypes);
+  el.innerHTML = all.map(function(t) {
+    return '<span style="display:inline-block;background:var(--gray-100);border-radius:6px;padding:3px 10px;margin:2px;font-size:13px">' + t + '</span>';
+  }).join('');
+}
+function addReportType() {
+  var val = document.getElementById('new-type-inp').value.trim();
+  if (!val) return;
+  customTypes.push(val);
+  document.getElementById('new-type-inp').value = '';
+  renderTypesList();
+}
+
+// ============ INIT ============
+renderReports();
+updateStats();
+</script>
+
+<script>
+// ====== LOCALSTORAGE PERSISTENCE ======
+function saveData() {
+  try {
+    localStorage.setItem('em_reports', JSON.stringify(reports));
+    localStorage.setItem('em_counter', reportIdCounter);
+    localStorage.setItem('em_admin_email', ADMIN_EMAIL);
+    localStorage.setItem('em_admin_pass', ADMIN_PASS);
+    localStorage.setItem('em_timeout', TIMEOUT_MINS);
+    localStorage.setItem('em_custom_types', JSON.stringify(customTypes));
+  } catch(e) {}
+}
+function loadData() {
+  try {
+    var r = localStorage.getItem('em_reports');
+    if (r) {
+      reports = JSON.parse(r);
+      reports.forEach(function(rep) {
+        rep.time = new Date(rep.time);
+        if (rep.acceptedTime) rep.acceptedTime = new Date(rep.acceptedTime);
+        if (rep.resolvedTime) rep.resolvedTime = new Date(rep.resolvedTime);
+        if (rep.actionLog) rep.actionLog.forEach(function(a) { a.time = new Date(a.time); });
+      });
+    }
+    var c = localStorage.getItem('em_counter');
+    if (c) reportIdCounter = parseInt(c);
+    var ae = localStorage.getItem('em_admin_email');
+    if (ae) ADMIN_EMAIL = ae;
+    var ap = localStorage.getItem('em_admin_pass');
+    if (ap) ADMIN_PASS = ap;
+    var tm = localStorage.getItem('em_timeout');
+    if (tm) TIMEOUT_MINS = parseInt(tm);
+    var ct = localStorage.getItem('em_custom_types');
+    if (ct) customTypes = JSON.parse(ct);
+  } catch(e) {}
+}
+// Patch submitReport to save
+var _origSubmit = submitReport;
+submitReport = function() {
+  _origSubmit();
+  saveData();
+};
+var _origAccept = acceptReport;
+acceptReport = function(id) {
+  _origAccept(id);
+  saveData();
+};
+var _origResolve = resolveReport;
+resolveReport = function(id) {
+  _origResolve(id);
+  saveData();
+};
+var _origClear = clearAllReports;
+clearAllReports = function() {
+  _origClear();
+  saveData();
+};
+var _origSave = saveSettings;
+saveSettings = function() {
+  _origSave();
+  saveData();
+};
+// Load on start
+loadData();
+renderReports();
+updateStats();
+// Re-start timeout timers for pending reports
+reports.forEach(function(r) {
+  if (r.status === 'pending' && !r.timeoutWarned && TIMEOUT_ENABLED) {
+    var elapsed = new Date() - r.time;
+    var remaining = (TIMEOUT_MINS * 60 * 1000) - elapsed;
+    if (remaining > 0) {
+      timeoutTimers[r.id] = setTimeout(function() {
+        r.timeoutWarned = true;
+        showTimeoutWarning(r);
+        renderReports();
+        saveData();
+      }, remaining);
+    }
+  }
+  if (r.critical && r.status === 'pending' && FLASH_ENABLED) {
+    startCriticalFlash();
+  }
+});
+
+// ====== SERVICE WORKER ======
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+// Install prompt
+var deferredPrompt;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  var btn = document.getElementById('install-btn');
+  if (btn) btn.style.display = 'flex';
+});
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function() { deferredPrompt = null; });
+  }
+}
+window.addEventListener('appinstalled', function() {
+  var btn = document.getElementById('install-btn');
+  if (btn) btn.style.display = 'none';
+});
+if ('Notification' in window && Notification.permission === 'default') {
+  setTimeout(function() { Notification.requestPermission(); }, 3000);
+}
+</script>
+</body>
+</html>
